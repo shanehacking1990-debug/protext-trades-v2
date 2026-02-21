@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProText Trades</title>
+
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f5;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .app-container {
+    width: 100%;
+    max-width: 600px;
+    background: #fff;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+  }
+
+  h2 {
+    text-align: center;
+    color: #2b2b2b;
+    margin-bottom: 20px;
+  }
+
+  textarea {
+    width: 100%;
+    height: 120px;
+    padding: 12px;
+    font-size: 16px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    resize: none;
+    margin-bottom: 15px;
+    transition: border 0.3s;
+  }
+
+  textarea:focus {
+    border: 2px solid #007bff;
+    outline: none;
+  }
+
+  button {
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 10px;
+    font-size: 16px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  button:hover:not(:disabled) { opacity: 0.9; }
+
+  .btn-grammar { background-color: #007bff; }
+  .btn-longer { background-color: #28a745; }
+  .btn-speech { background-color: #ffc107; color: #2b2b2b; }
+  .btn-copy { background-color: #6c757d; }
+
+  #output {
+    border-radius: 10px;
+    border: 1px solid #ddd;
+    padding: 15px;
+    min-height: 120px;
+    background: #f9f9f9;
+    white-space: pre-wrap;
+    box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+  }
+
+  .mic-icon {
+    margin-right: 8px;
+    font-size: 18px;
+  }
+
+  .listening .mic-icon {
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0% { transform: scale(1); color: #2b2b2b; }
+    50% { transform: scale(1.3); color: red; }
+    100% { transform: scale(1); color: #2b2b2b; }
+  }
+
+  @media (max-width: 480px) {
+    .app-container { padding: 15px; }
+    textarea { height: 100px; }
+    button { padding: 12px; font-size: 14px; }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="app-container">
+  <h2>ProText Trades</h2>
+
+  <textarea id="inputText" placeholder="Enter your service description..."></textarea>
+
+  <button id="speechBtn" class="btn-speech" onclick="startSpeech()">
+    <span class="mic-icon">🎤</span> Speak
+  </button>
+
+  <button id="grammarBtn" class="btn-grammar" onclick="correctGrammar()">Correct Grammar</button>
+  <button id="longerBtn" class="btn-longer" onclick="makeLonger()">Make Longer & Detailed</button>
+  <button class="btn-copy" onclick="copyText()">📋 Copy Description</button>
+
+  <div id="output"></div>
+</div>
+
+<script>
+const outputDiv = document.getElementById("output");
+const grammarBtn = document.getElementById("grammarBtn");
+const longerBtn = document.getElementById("longerBtn");
+
+async function callChatGPT(prompt) {
+  try {
+    const response = await fetch("/api/chatgpt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+
+    if (!response.ok) {
+      throw new Error("API request failed");
+    }
+
+    const data = await response.json();
+    return data.text || "No response received.";
+  } catch (error) {
+    console.error(error);
+    throw error;
+  }
+}
+
+async function correctGrammar() {
+  const input = document.getElementById("inputText").value.trim();
+  if (!input) {
+    alert("Enter text first.");
+    return;
+  }
+
+  toggleButtons(true);
+  outputDiv.innerText = "Processing...";
+
+  try {
+    const prompt = `
+Correct the grammar and make this professional for a tradesman:
+"${input}"
+`;
+    const result = await callChatGPT(prompt);
+    outputDiv.innerText = result;
+  } catch {
+    outputDiv.innerText = "Error processing text.";
+  }
+
+  toggleButtons(false);
+}
+
+async function makeLonger() {
+  const currentText = outputDiv.innerText.trim();
+  if (!currentText || currentText === "Processing...") {
+    alert("Run grammar correction first.");
+    return;
+  }
+
+  toggleButtons(true);
+  outputDiv.innerText = "Processing...";
+
+  try {
+    const prompt = `
+Make this more detailed and professional for a plumber or electrician:
+"${currentText}"
+`;
+    const result = await callChatGPT(prompt);
+    outputDiv.innerText = result;
+  } catch {
+    outputDiv.innerText = "Error processing text.";
+  }
+
+  toggleButtons(false);
+}
+
+function toggleButtons(disabled) {
+  grammarBtn.disabled = disabled;
+  longerBtn.disabled = disabled;
+}
+
+function copyText() {
+  const text = outputDiv.innerText;
+  if (!text) {
+    alert("Nothing to copy!");
+    return;
+  }
+
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text)
+      .then(() => alert("Copied to clipboard!"))
+      .catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const temp = document.createElement("textarea");
+  temp.value = text;
+  document.body.appendChild(temp);
+  temp.select();
+  document.execCommand("copy");
+  document.body.removeChild(temp);
+  alert("Copied to clipboard!");
+}
+
+function startSpeech() {
+  const btn = document.getElementById("speechBtn");
+  btn.classList.add("listening");
+
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    alert("Your browser does not support speech recognition");
+    btn.classList.remove("listening");
+    return;
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.start();
+
+  recognition.onresult = (event) => {
+    document.getElementById("inputText").value = event.results[0][0].transcript;
+    btn.classList.remove("listening");
+  };
+
+  recognition.onerror = (event) => {
+    alert("Speech recognition error: " + event.error);
+    btn.classList.remove("listening");
+  };
+
+  recognition.onend = () => {
+    btn.classList.remove("listening");
+  };
+}
+</script>
+
+</body>
+</html>
