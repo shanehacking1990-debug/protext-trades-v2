@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ProText Trades by Shane</title>
+<title></title> <!-- JS will set this -->
 
 <style>
   body {
@@ -109,9 +109,9 @@
 <body>
 
 <div class="app-container">
-  <h2>ProText Trades by Shane</h2>
+  <h2></h2> <!-- JS will set this -->
 
-<textarea id="inputText" placeholder="Enter your Pro-Text Trades service description..."></textarea>
+  <textarea id="inputText" placeholder="Enter your Pro-Text Trades service description..."></textarea>
 
   <button id="speechBtn" class="btn-speech" onclick="startSpeech()">
     <span class="mic-icon">🎤</span> Speak
@@ -125,142 +125,131 @@
 </div>
 
 <script>
-const outputDiv = document.getElementById("output");
-const grammarBtn = document.getElementById("grammarBtn");
-const longerBtn = document.getElementById("longerBtn");
+  // ===========================
+  // App Name Configuration
+  // ===========================
+  const APP_NAME = "ProTradeText by Shane"; // <-- Updated app name
+  document.title = APP_NAME;
+  const heading = document.querySelector(".app-container h2");
+  if (heading) heading.innerText = APP_NAME;
 
-async function callChatGPT(prompt) {
-  try {
-    const response = await fetch("/api/chatgpt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt })
-    });
+  // ===========================
+  // App Functionality
+  // ===========================
+  const outputDiv = document.getElementById("output");
+  const grammarBtn = document.getElementById("grammarBtn");
+  const longerBtn = document.getElementById("longerBtn");
 
-    if (!response.ok) {
-      throw new Error("API request failed");
+  async function callChatGPT(prompt) {
+    try {
+      const response = await fetch("/api/chatgpt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+
+      if (!response.ok) throw new Error("API request failed");
+      const data = await response.json();
+      return data.text || "No response received.";
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  }
+
+  async function correctGrammar() {
+    const input = document.getElementById("inputText").value.trim();
+    if (!input) { alert("Enter text first."); return; }
+
+    toggleButtons(true);
+    outputDiv.innerText = "Processing...";
+
+    try {
+      const prompt = `Correct the grammar and make this professional for a tradesman:\n"${input}"`;
+      const result = await callChatGPT(prompt);
+      outputDiv.innerText = result;
+    } catch {
+      outputDiv.innerText = "Error processing text.";
     }
 
-    const data = await response.json();
-    return data.text || "No response received.";
-  } catch (error) {
-    console.error(error);
-    throw error;
-  }
-}
-
-async function correctGrammar() {
-  const input = document.getElementById("inputText").value.trim();
-  if (!input) {
-    alert("Enter text first.");
-    return;
+    toggleButtons(false);
   }
 
-  toggleButtons(true);
-  outputDiv.innerText = "Processing...";
+  async function makeLonger() {
+    const currentText = outputDiv.innerText.trim();
+    if (!currentText || currentText === "Processing...") { alert("Run grammar correction first."); return; }
 
-  try {
-    const prompt = `
-Correct the grammar and make this professional for a tradesman:
-"${input}"
-`;
-    const result = await callChatGPT(prompt);
-    outputDiv.innerText = result;
-  } catch {
-    outputDiv.innerText = "Error processing text.";
+    toggleButtons(true);
+    outputDiv.innerText = "Processing...";
+
+    try {
+      const prompt = `Make this more detailed and professional for a plumber or electrician:\n"${currentText}"`;
+      const result = await callChatGPT(prompt);
+      outputDiv.innerText = result;
+    } catch {
+      outputDiv.innerText = "Error processing text.";
+    }
+
+    toggleButtons(false);
   }
 
-  toggleButtons(false);
-}
-
-async function makeLonger() {
-  const currentText = outputDiv.innerText.trim();
-  if (!currentText || currentText === "Processing...") {
-    alert("Run grammar correction first.");
-    return;
+  function toggleButtons(disabled) {
+    grammarBtn.disabled = disabled;
+    longerBtn.disabled = disabled;
   }
 
-  toggleButtons(true);
-  outputDiv.innerText = "Processing...";
+  function copyText() {
+    const text = outputDiv.innerText;
+    if (!text) { alert("Nothing to copy!"); return; }
 
-  try {
-    const prompt = `
-Make this more detailed and professional for a plumber or electrician:
-"${currentText}"
-`;
-    const result = await callChatGPT(prompt);
-    outputDiv.innerText = result;
-  } catch {
-    outputDiv.innerText = "Error processing text.";
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => alert("Copied to clipboard!")).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
   }
 
-  toggleButtons(false);
-}
-
-function toggleButtons(disabled) {
-  grammarBtn.disabled = disabled;
-  longerBtn.disabled = disabled;
-}
-
-function copyText() {
-  const text = outputDiv.innerText;
-  if (!text) {
-    alert("Nothing to copy!");
-    return;
+  function fallbackCopy(text) {
+    const temp = document.createElement("textarea");
+    temp.value = text;
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand("copy");
+    document.body.removeChild(temp);
+    alert("Copied to clipboard!");
   }
 
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(text)
-      .then(() => alert("Copied to clipboard!"))
-      .catch(() => fallbackCopy(text));
-  } else {
-    fallbackCopy(text);
+  function startSpeech() {
+    const btn = document.getElementById("speechBtn");
+    btn.classList.add("listening");
+
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert("Your browser does not support speech recognition");
+      btn.classList.remove("listening");
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.start();
+
+    recognition.onresult = (event) => {
+      document.getElementById("inputText").value = event.results[0][0].transcript;
+      btn.classList.remove("listening");
+    };
+
+    recognition.onerror = (event) => {
+      alert("Speech recognition error: " + event.error);
+      btn.classList.remove("listening");
+    };
+
+    recognition.onend = () => { btn.classList.remove("listening"); };
   }
-}
-
-function fallbackCopy(text) {
-  const temp = document.createElement("textarea");
-  temp.value = text;
-  document.body.appendChild(temp);
-  temp.select();
-  document.execCommand("copy");
-  document.body.removeChild(temp);
-  alert("Copied to clipboard!");
-}
-
-function startSpeech() {
-  const btn = document.getElementById("speechBtn");
-  btn.classList.add("listening");
-
-  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    alert("Your browser does not support speech recognition");
-    btn.classList.remove("listening");
-    return;
-  }
-
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const recognition = new SpeechRecognition();
-
-  recognition.lang = 'en-US';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-
-  recognition.start();
-
-  recognition.onresult = (event) => {
-    document.getElementById("inputText").value = event.results[0][0].transcript;
-    btn.classList.remove("listening");
-  };
-
-  recognition.onerror = (event) => {
-    alert("Speech recognition error: " + event.error);
-    btn.classList.remove("listening");
-  };
-
-  recognition.onend = () => {
-    btn.classList.remove("listening");
-  };
-}
 </script>
 
 </body>
