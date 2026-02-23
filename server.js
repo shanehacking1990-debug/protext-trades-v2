@@ -16,7 +16,7 @@ app.use(express.json());
 
 // Initialize OpenAI (only once)
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.OPENAI_API_KEY,//
 });
 
 // API endpoint
